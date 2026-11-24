@@ -1,0 +1,36 @@
+{
+  "pairs": [{"pm": "Alex", "agent": "Alex-agent"}],
+  "targets": ["web"],
+  "phases": [
+    {"name": "Ideas", "kind": "idea", "purpose": "Collect proposals for PM selection"},
+    {"name": "Alpha", "kind": "development", "purpose": "Implement and qualify the approved issue"},
+    {"name": "Beta", "kind": "testing", "purpose": "External testing of a PM-promoted, approved build"},
+    {"name": "Stable", "kind": "stable", "purpose": "Release the unchanged, approved candidate on PM direction"}
+  ],
+  "review": {"count": 1, "selection": "all", "restart": "retain"},
+  "github": {
+    "owner": "example-org", "repo": "example-org/example-web", "number": 1,
+    "writer_dir": "/srv/example-web/pipeliner-writer",
+    "logins": {"Alex": "example-pm"},
+    "statuses": {"backlog": "Backlog", "progress": "In progress", "waiting": "Waiting for review", "review": "In review", "done": "Done"}
+  },
+  "delivery": {
+    "web": {
+      "build": "From a clean pinned candidate: npm ci && npm run build; record commit, artifact SHA-256 and build environment.",
+      "verify": "Run npm test and smoke-test the exact artifact in the configured environment.",
+      "deploy": {
+        "Ideas": "None; proposal only.",
+        "Alpha": "Local showcase only; no external deployment.",
+        "Beta": "On PM direction, dispatch the project's publish-preview job with the approved artifact SHA-256, then verify preview version and digest.",
+        "Stable": "On PM direction, use the release job to promote the approved Beta artifact by digest. Verify public version and digest; stop on mismatch."
+      }
+    }
+  },
+  "feedback": {
+    "enabled": true, "phases": ["Beta", "Stable"],
+    "entry": "Open the feedback form from the application's Help menu.",
+    "server": "Same-origin /feedback routed to the project's managed feedback service, not static Pages.",
+    "app": "example-web-feedback, installed only on example-org/example-web; server-side secret manager only.",
+    "attachments": "Text only; do not collect files."
+  }
+}

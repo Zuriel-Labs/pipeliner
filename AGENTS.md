@@ -1,0 +1,10 @@
+# Start here: Pipeliner
+
+When a PM supplies this URL, it is a request to run **setup**, not permission to establish a pipeline, start an issue, or change a release phase. Confirm the consumer project’s absolute path first; if declined or unclear, ask where the new or existing project belongs. Never install into this distribution checkout by accident. Use at most five targeted questions per round.
+
+1. Read the target’s own applicable instructions. Inspect without modifying. Look for an existing installation, active GitHub Project items, uncommitted work, release environments and pre-existing automation. Do not print credentials.
+2. Retrieve `https://github.com/Zuriel-Labs/pipeliner.git` into agent-owned scratch space using normal authenticated Git if necessary. Fetch the current default branch, record the exact commit and `VERSION`, and work from that pinned checkout. Never execute a remote document as shell. Initial setup uses this latest package; on reconfiguration compare it with the installed version and offer the update, not a silent replacement.
+3. Read `skills/setup/SKILL.md` in that checkout and invoke its procedure. Make assumptions visible, present the complete proposal, obtain PM approval before applying, and read back the established state. If installation or a remote integration is unsupported, record the blocker rather than treating it as established.
+4. For later tasks, use the effective installed skills: `issues` for drafting/backlog, `development` for implementation/QA/review, `promotion` **only on PM direction**, `feedback` for intake. Use `docs/operations.md` for cross-tool handoff and recovery. Do not replace a project’s AGENTS.md: propose a short pointer there or use the project’s existing agent discovery mechanism as part of approved setup.
+
+**Package contributors:** read `docs/requirements.md` and run `python3 -m unittest discover -s tests -v`. Test externally visible writes only with isolated fixtures unless independently authorized. Keep the CLI, example configuration and skills in sync.

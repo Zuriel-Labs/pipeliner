@@ -1,0 +1,14 @@
+{
+  "title": "Example only: export a report",
+  "issue": "Example #42",
+  "scope": "Initial review: entire issue, including the empty-report case",
+  "version": "0.3.0-alpha.2",
+  "build": "example-fixture-build-014",
+  "environment": "Local disposable fixture; no live service",
+  "qa": ["Example finding: the empty export had no headings. Remediated; QA rechecked the candidate."],
+  "outcome": "Record approval for this candidate and hand off to the next configured reviewer; no promotion.",
+  "checklist": ["Export an empty report. Verify that column headings are present."],
+  "evidence": ["Example fixture: empty-report check produced headings."],
+  "limitations": ["Example only. No real project tests were run for this exhibit."],
+  "human_findings": []
+}

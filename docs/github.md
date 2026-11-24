@@ -1,0 +1,46 @@
+# GitHub coordination runbook
+
+The issue body is the spec. **Project Status** is the workflow lane. Labels describe attributes/origin; a closed issue keeps them. The workflow ledger, not the board, decides review order, candidate eligibility and release authority. See the [issue skill](../skills/issues/SKILL.md) for the cross-tool sequence and [operations](operations.md) for interruption handling.
+
+## Set up the single writer
+
+Use Python 3.10+, a GitHub.com Projects v2 project and a recent `gh` supporting `gh api --paginate --slurp`. Run `gh auth status` and verify the exact repository and owner/project are visible. The coordinating account needs issues write and project write, including visibility of **all** project items and assignable configured PM logins. General `gh project` OAuth usage needs `project`; use only the repository access required. Creating organization-owned views with a fine-grained token needs organization Projects write; GitHub documents different token support for user-owned views. Don't broaden permissions implicitly: a human project administrator can create the proposed views in the UI. Keep the submission App separate with no Projects access.
+
+In the approved config, use `github.repo` (canonical `owner/repo`), `owner` (project owner), `number` (positive project number), `logins` (one distinct GitHub login per configured PM), and `writer_dir` (private, absolute **local** directory on the designated coordination host, separate from package installs/backup). See `examples/config.json`. Optional `statuses` maps `backlog`, `progress`, `waiting`, `review`, `done` to five distinct existing Status option names. Optional `intake_from` is a JSON list of distinct, nonblank, exact Status names (e.g. `["Todo"]`) from which intake may move a card into backlog. Unset and backlog are always accepted. Do not configure an active or Done auto-add default. Do not share SQLite over a network filesystem, copy writer databases between independent running agents, or delete a lock to force a retry. Back up the local journal independently while the writer is stopped.
+
+Route every pair to **one writer service/operator queue on one host**, including the workflow ledger. Reserve that queue across each compound workflow+tracker transition until both reads agree. The CLI takes a SQLite `BEGIN IMMEDIATE` lock around the full remote read/check/write/readback and uses a separate durable SQLite journal for in-flight work. This protects cooperating tracker invocations, not independent clones, GitHub UI writers or automation. Remove other status writers, automatic close-to-Done rules and label-removal automation, or stop and resolve the conflict with the PM. Polling after writes does not provide a distributed lock. No silent retries on permission/rate failures.
+
+## Discover, propose, establish
+
+1. Inspect existing repositories, Projects, labels and views: `gh repo view OWNER/REPO`, `gh project list --owner OWNER`, `gh label list -R OWNER/REPO --limit 1000`, and `gh project field-list NUMBER --owner OWNER --format json`. Inspect existing automation in Project settings. Confirm which existing assets to adopt. Propose making only the missing resources. Do not create an organization, repo or Project simply because a read failed.
+2. After **setup approval**, provision only the specified Project (if missing: `gh project create --owner OWNER --title TITLE`), repository link, labels (`alpha`, `stable-feedback`, and `beta-feedback` when testing is configured), and Status options. Use Project settings to add missing Status options; don't rename existing meanings underneath active work. Read each back. Don't assume setup approval covers a different target. `tracker inspect` reports project identity, missing labels/options, view differences and active issues without GitHub writes.
+3. `tracker views` prints expected and observed views; `tracker views --apply` creates only missing named table views and verifies layout+filter by rereading the Project. It refuses a duplicate/mismatched existing view; resolve in the UI under the setup approval and rerun inspection. If an API is unavailable/forbidden or a view-create reply was lost, inspect the actual project's views before any retry; if definitely absent, create the exact proposed view manually then rerun. Do not delete unmanaged views. Test the filters with **existing** representative issues in the UI; record any examples not available, rather than creating test issues in production.
+4. A saved view only sees project members. Configure approved auto-add or use `tracker attach N` for open Beta/Stable reports; this must not select them for Alpha. Triage separately. The PM chooses which reports/ideas enter development; `intake` adds `alpha` without removing origin labels. Archiving active cards or manually changing lane/labels can invalidate the shared state; reconcile under the same writer.
+
+Default filters, with `is:issue is:open repo:OWNER/REPO` prepended to each:
+
+| Table view | Filter |
+|---|---|
+| Beta feedback (when a testing phase exists) | `label:beta-feedback -label:alpha -status:"Done"` |
+| Stable feedback | `label:stable-feedback -label:alpha -status:"Done"` |
+| Alpha backlog | `label:alpha status:"Backlog"` |
+
+Replace Status names with configured values. Origin survives selection and closure. These are the two standard workflow adapters; for custom phase/target layouts explicitly resolve backlog/slot and feedback-view semantics at setup. Do not represent multiple independent development slots using these commands without another approved adapter.
+
+## Commands and recovery
+
+`tracker` means `python3 -m pipeliner.tracker --config /absolute/effective.json`. Run `--help` on the module or any subcommand. Use the exact effective configuration, including any deferred active-issue policy. All output is JSON on success; an error is not evidence that no mutation occurred.
+
+| Command | Result and retry rule |
+|---|---|
+| `draft KEY --pm PM --spec FILE` / `show KEY` | Local exact draft, search hits, requester and digest. A new revision removes approval. No remote writes. |
+| `approve KEY --pm PM --digest SHA` / `create KEY` | Only after that requester approves this revision. Durable attempt marker precedes POST. After timeout retry `create` on the **same key**: locate the exact marker across all pages of open/closed issues; verify title/body, issue identity, labels and project lane. No automatic second POST. |
+| `retry-create KEY --pm PM --digest SHA --evidence TEXT` | Exceptional recovery **only** after the first POST is proven not applied (e.g., definite validation rejection), the cause is fixed and requester authorizes retry. Give a non-secret evidence/message reference; zero search matches alone is not proof. The command cross-checks absence, records evidence and makes one new attempt. On ambiguity do not use it. |
+| `attach N` / `intake N --pm PM` | Attach feedback with no admission, or admit a PM-selected issue to backlog. Read current card/labels; resume missing steps. Neither consumes a slot. |
+| `card N` / `active` / `start N --pm PM` | Inspect all current project cards, not just this repo or an open-only query. In-progress, waiting and in-review occupy the slot. Incomplete or inaccessible board/schema blocks starts; report conflicts to the PM. |
+| `handoff N --pm NEXT` / `review N --pm HOLDER` / `progress N --pm HOLDER` | Mirror the ledger, including restart to starter. Replace the partnered holder, preserve unrelated assignees, verify assignment and Status. `review` checks the existing holder. |
+| `complete N` | After the approved build reaches `verify-done`, close as completed and set Done, retaining labels. Verify remote state **before** local `finish`. |
+
+Before the first remote mutation, the writer journals existing labels and unrelated assignees. `active` shows the pending operation. A missing assignee fails readback; an identical retry restores missing unrelated assignees without removing newly observed ones. Finish pending operations before upgrading from a writer that did not record assignees: the new writer cannot reconstruct a missing baseline. Retry the identical command; read/skip already-applied steps and verify completion. Never pick a different holder/issue to clear a journal. After external drift, stop, compare both systems, restore the authorized expected state with the PM, then retry. Do not erase the DB, blindly replay POSTs, or clear someone else's reservation. If a journaled operation and the workflow disagree, do not implement, rotate the baton, release the slot or promote until reconciled.
+
+**Official references (GitHub.com):** [Project filter syntax](https://docs.github.com/en/issues/planning-and-tracking-with-projects/customizing-views-in-your-project/filtering-projects), [Projects GraphQL types](https://docs.github.com/en/graphql/reference/projects), [create an organization- or user-owned view](https://docs.github.com/en/rest/projects/views?apiVersion=2026-03-10), [REST issues](https://docs.github.com/en/rest/issues/issues), [gh API pagination](https://cli.github.com/manual/gh_api), [gh project](https://cli.github.com/manual/gh_project). The test fixture exercises remote effects at the `gh` boundary; it does not certify a particular account, token, API deployment, view membership or live Project.

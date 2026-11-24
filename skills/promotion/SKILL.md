@@ -1,0 +1,10 @@
+---
+name: promotion
+description: Carry out an explicit participating-PM promotion request or its previously authorized automatic wait choice; verify the exact artifact on the destination.
+---
+
+- Enter only on explicit PM direction, including an existing `wait-auto` authorization. Never suggest initiating a phase transition. Authenticate the PM through the project’s trusted channel, record the request, and verify the effective phase path, actual GitHub active slots and local ledger (`docs/workflow.md`). An idea-to-backlog selection uses the issue skill, not release commands.
+- If a development issue is active at the requested transition, ask whether to promote the last fully approved eligible source build or wait. If waiting, ask whether to act automatically on completion or require a fresh explicit request. Record the exact choice with `promote`. No additional PM vote. Without an eligible build, do not substitute unapproved work.
+- Read `release` from `status`. `pending` alone is not a deployable candidate. Automatic Beta→Stable uses the approved Beta, not newly completed Alpha. A no-Beta pipeline directs the approved development build to Stable. External-testing stages receive verified artifacts; fixes go through intake and PM-selected development, never directly into Beta.
+- Verify the source artifact/manifest against its recorded immutable identity and targets. Run only the configured and separately authorized project-specific build/distribution steps. Use existing artifacts; a changed digest is another candidate. Verify the intended environment and observed destination build(s), record provider/health or distribution receipts, then `confirm-release` with that exact identity. Distinguish a local intent from a verified release.
+- On error or interruption, keep the pinned release. Read the exact destination before retrying. If proven applied, reconcile the receipt once; if proven absent, retry only the same authorized operation. If ambiguous, stop and report. A deployment rollback requires project-specific authority and evidence; `cancel-release` only cancels a local intent and cannot undo a deployment.

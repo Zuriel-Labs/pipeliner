@@ -49,6 +49,38 @@ class TrackerTest(unittest.TestCase):
     def run_cli(self, *args):
         return tracker.run(["--config", str(self.config), *args])
 
+    def test_each_pm_maps_to_exactly_one_holder_indicator(self):
+        base = json.loads(self.config.read_text())
+        cases = [
+            ({"Ana": "ana", "Bo": "bo"}, {"Bo": "pm:bo"}, "exactly one holder"),
+            ({"Ana": "ana"}, {}, "exactly one holder"),
+            ({"Ana": "ana"}, {"Bo": "pm:bo", "Ana": "pm:ana"}, "exactly one holder"),
+            ({"Ana": "ana"}, {"Bo": "alpha"}, "not workflow labels"),
+            ({"Ana": "ana"}, {"Bo": "pm bo"}, "distinct valid label"),
+        ]
+        for logins, labels, message in cases:
+            with self.subTest(logins=logins, labels=labels):
+                base["github"] = {
+                    **base["github"],
+                    "logins": logins,
+                    "holder_labels": labels,
+                }
+                self.config.write_text(json.dumps(base))
+                with self.assertRaisesRegex(ValueError, message):
+                    self.run_cli("active")
+
+    def test_holder_labels_are_resolved_for_a_pm_without_a_login(self):
+        base = json.loads(self.config.read_text())
+        base["github"] = {
+            **base["github"],
+            "logins": {"Ana": "ana"},
+            "holder_labels": {"Bo": "pm:bo"},
+        }
+        project = tracker.Project(base)
+        issue = {"assignees": [{"login": "ana"}], "labels": [{"name": "PM:bo"}]}
+        self.assertEqual(project.holder_pms(issue), {"Ana", "Bo"})
+        self.assertEqual(project.label_for, {"Bo": "pm:bo"})
+
     @patch("pipeliner.tracker.gh", return_value=[])
     def test_approval_binds_requester_and_exact_revision(self, remote):
         d = self.run_cli("draft", "export", "--pm", "Ana", "--spec", str(self.spec))

@@ -138,6 +138,9 @@ class GitHub:
         if method == "POST" and m[2]:
             issue["labels"].extend({"name": l} for l in payload["labels"])
             return None
+        if method == "PUT" and m[2]:
+            issue["labels"] = [{"name": l} for l in payload["labels"]]
+            return deepcopy(issue)
         if method == "PATCH":
             changes = deepcopy(payload)
             if "assignees" in changes:
@@ -359,6 +362,67 @@ class RemoteTest(unittest.TestCase):
         self.settings["phases"] = []
         self.save()
         self.assertNotIn("Beta feedback", self.cli("views"))
+
+    def test_pm_without_a_github_account_holds_the_baton_by_label(self):
+        self.settings["github"] = {
+            "repo": "acme/demo",
+            "owner": "acme",
+            "number": 3,
+            "writer_dir": str(self.root / "writer"),
+            "logins": {"A": "ana"},
+            "holder_labels": {"B": "pm:bee"},
+        }
+        self.save()
+        self.gh.issues[1]["labels"] = [{"name": "alpha"}]
+
+        self.cli("start", "1", "--pm", "A")
+        self.assertEqual(self.gh.issues[1]["assignees"], [{"login": "ana"}])
+        self.assertEqual([l["name"] for l in self.gh.issues[1]["labels"]], ["alpha"])
+
+        self.cli("handoff", "1", "--pm", "B")
+        self.assertEqual(self.gh.issues[1]["assignees"], [])
+        self.assertEqual(
+            sorted(l["name"] for l in self.gh.issues[1]["labels"]),
+            ["alpha", "pm:bee"],
+        )
+        self.assertEqual(self.cli("card", "1")["holder"], ["B"])
+
+        with self.assertRaisesRegex(ValueError, "baton"):
+            self.cli("review", "1", "--pm", "A")
+        self.cli("review", "1", "--pm", "B")
+
+        self.cli("handoff", "1", "--pm", "A")
+        self.assertEqual(self.gh.issues[1]["assignees"], [{"login": "ana"}])
+        self.assertEqual([l["name"] for l in self.gh.issues[1]["labels"]], ["alpha"])
+        self.assertEqual(self.cli("card", "1")["holder"], ["A"])
+
+        self.cli("handoff", "1", "--pm", "B")
+        self.cli("complete", "1")
+        self.assertEqual(self.gh.issues[1]["state"], "closed")
+        self.assertEqual(
+            sorted(l["name"] for l in self.gh.issues[1]["labels"]),
+            ["alpha", "pm:bee"],
+        )
+        self.assertIsNone(self.cli("active")["pending"])
+
+    def test_a_stale_holder_label_is_cleared_by_the_next_transition(self):
+        self.settings["github"] = {
+            "repo": "acme/demo",
+            "owner": "acme",
+            "number": 3,
+            "writer_dir": str(self.root / "writer"),
+            "logins": {"A": "ana"},
+            "holder_labels": {"B": "pm:bee"},
+        }
+        self.save()
+        self.cli("start", "1", "--pm", "A")
+        self.gh.issues[1]["labels"].append({"name": "pm:bee"})
+        self.cli("progress", "1", "--pm", "A")
+        self.assertEqual(
+            sorted(l["name"] for l in self.gh.issues[1]["labels"]),
+            ["alpha", "stable-feedback"],
+        )
+        self.assertEqual(self.cli("card", "1")["holder"], ["A"])
 
     def test_feedback_appears_on_project_without_being_admitted_to_alpha(self):
         issue = self.gh.add(5, labels=["stable-feedback"])

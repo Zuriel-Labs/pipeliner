@@ -144,13 +144,34 @@ class Project:
                 "invalid option name",
             )
         self.pms = {pair["pm"] for pair in config["pairs"]}
-        self.logins = g["logins"]
+        logins = g.get("logins", {})
+        holder_labels = g.get("holder_labels", {})
         require(
-            set(self.logins) == self.pms
-            and len({v.lower() for v in self.logins.values()}) == len(self.pms)
-            and all(re.fullmatch(ident, v) for v in self.logins.values()),
-            "map each PM to a distinct GitHub login",
+            isinstance(logins, dict) and isinstance(holder_labels, dict),
+            "github.logins and github.holder_labels must be objects",
         )
+        require(
+            set(logins) | set(holder_labels) == self.pms
+            and not set(logins) & set(holder_labels),
+            "map each PM to exactly one holder: a GitHub login or a holder label",
+        )
+        require(
+            len({v.lower() for v in logins.values()}) == len(logins)
+            and all(re.fullmatch(ident, v) for v in logins.values()),
+            "map each GitHub-account PM to a distinct login",
+        )
+        label = r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,49}"
+        reserved = {"alpha", "stable-feedback", "beta-feedback"}
+        require(
+            all(re.fullmatch(label, v) for v in holder_labels.values())
+            and len({v.lower() for v in holder_labels.values()}) == len(holder_labels)
+            and not {v.lower() for v in holder_labels.values()} & reserved,
+            "holder labels must be distinct valid label names, not workflow labels",
+        )
+        self.logins = logins
+        self.pm_logins = {v.lower() for v in logins.values()}
+        self.label_for = {pm: v.lower() for pm, v in holder_labels.items()}
+        self.holder_labels = {v.lower(): pm for pm, v in holder_labels.items()}
         self.path = f"repos/{self.repo}/issues"
         self._id = None
 
@@ -236,6 +257,17 @@ class Project:
             "wrong repository or not an issue",
         )
         return doc
+
+    def holder_pms(self, issue):
+        """Configured PMs this issue currently marks as baton holder.
+
+        A PM with a GitHub account is marked by assignment; a PM without one is
+        marked by their holder label. Both forms are state, not attributes.
+        """
+        assignees = {u["login"].lower() for u in issue["assignees"]}
+        labels = {l["name"].lower() for l in issue["labels"]}
+        held = {pm for pm, login in self.logins.items() if login.lower() in assignees}
+        return held | {self.holder_labels[name] for name in labels & self.holder_labels.keys()}
 
     def lane_ids(self):
         fields = self.nodes(
@@ -345,8 +377,9 @@ class Project:
         labels = sorted(l["name"] for l in issue["labels"])
         args = [cmd, a.issue, pm]
         assignees = {u["login"].lower() for u in issue["assignees"]}
-        pm_logins = {v.lower() for v in self.logins.values()}
-        outsiders = assignees - pm_logins
+        outsiders = assignees - self.pm_logins
+        holders = self.holder_pms(issue)
+        keep = {name for name in labels if name.lower() not in self.holder_labels}
         pending = store.get("pending")
         require(
             not pending or pending["args"] == args, "unfinished write: " + str(pending)
@@ -360,7 +393,7 @@ class Project:
                     (
                         pm
                         and issue["state"] == "open"
-                        and assignees & pm_logins == {self.logins[pm].lower()}
+                        and holders == {pm}
                     )
                     or (
                         not pm
@@ -384,20 +417,25 @@ class Project:
                 "not eligible from current issue state/Status",
             )
             if cmd == "review":
-                require(
-                    self.logins[pm].lower() in assignees,
-                    "not the baton holder",
-                )
-            pending = {"args": args, "labels": labels, "from": current, "to": lane}
+                require(pm in holders, "not the baton holder")
+            pending = {
+                "args": args,
+                "labels": labels,
+                "keep": sorted(keep),
+                "from": current,
+                "to": lane,
+            }
         else:
             require(
-                "outsiders" in pending,
-                "legacy pending write lacks assignee baseline; reconcile with PM before upgrading",
+                "outsiders" in pending and "keep" in pending,
+                "legacy pending write lacks holder baseline; reconcile with PM before upgrading",
             )
             # Keep the original baseline and anyone added between attempts.
             outsiders.update(pending["outsiders"])
+            keep.update(pending["keep"])
+            keep = {name for name in keep if name.lower() not in self.holder_labels}
             require(
-                not outsiders & pm_logins, "PM logins changed during retry; reconcile"
+                not outsiders & self.pm_logins, "PM logins changed during retry; reconcile"
             )
         require(
             current in (pending["from"], lane) and pending["to"] == lane,
@@ -407,10 +445,26 @@ class Project:
             issue["state"] == "open" or cmd == "complete", "issue closed during retry"
         )
         pending["outsiders"] = sorted(outsiders)
+        pending["keep"] = sorted(keep)
         store.put("pending", pending)
-        desired = outsiders | ({self.logins[pm].lower()} if pm else assignees)
+        desired = (
+            outsiders | ({self.logins[pm].lower()} if pm in self.logins else set())
+            if pm
+            else assignees
+        )
         if assignees != desired:
             api(f"{self.path}/{a.issue}", "PATCH", {"assignees": sorted(desired)})
+        desired_labels = (
+            keep | ({self.label_for[pm]} if pm in self.label_for else set())
+            if pm
+            else set(labels)
+        )
+        if {name.lower() for name in labels} != {name.lower() for name in desired_labels}:
+            api(
+                f"{self.path}/{a.issue}/labels",
+                "PUT",
+                {"labels": sorted(desired_labels)},
+            )
         if cmd == "complete" and issue["state"] != "closed":
             api(
                 f"{self.path}/{a.issue}",
@@ -422,16 +476,17 @@ class Project:
         verified = self.issue(a.issue)
         board = self.board()
         verified_assignees = {u["login"].lower() for u in verified["assignees"]}
-        holders = verified_assignees & pm_logins
+        verified_labels = {l["name"].lower() for l in verified["labels"]}
+        holders = self.holder_pms(verified)
         require(
             board.get(url) == (card, lane)
             and outsiders <= verified_assignees
+            and {name.lower() for name in keep} <= verified_labels
             and set(self.active(board)) == ({url} if pm else set())
-            and set(pending["labels"]) <= {l["name"] for l in verified["labels"]}
             and (
                 (
                     pm
-                    and holders == {self.logins[pm].lower()}
+                    and holders == {pm}
                     and verified["state"] == "open"
                 )
                 or (
@@ -715,7 +770,9 @@ def run(argv=None) -> Any:
                 )
                 for l in page
             }
-            expected = {"alpha", "stable-feedback"}
+            expected = {"alpha", "stable-feedback"} | set(
+                config["github"].get("holder_labels", {}).values()
+            )
             if any(ph["kind"] == "testing" for ph in config["phases"]):
                 expected.add("beta-feedback")
             return {
@@ -736,6 +793,7 @@ def run(argv=None) -> Any:
                 "status": card[1] if card else None,
                 "on_project": card is not None,
                 "assignees": [u["login"] for u in issue["assignees"]],
+                "holder": sorted(p.holder_pms(issue)),
                 "labels": [l["name"] for l in issue["labels"]],
             }
         if cmd == "active":

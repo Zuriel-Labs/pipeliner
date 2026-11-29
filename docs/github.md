@@ -2,7 +2,9 @@
 
 The issue body is the spec. **Project Status** is the workflow lane. Labels describe attributes/origin; a closed issue keeps them. The workflow ledger, not the board, decides review order, candidate eligibility and release authority. See the [issue skill](../skills/issues/SKILL.md) for the cross-tool sequence and [operations](operations.md) for interruption handling.
 
-## Set up the single writer
+## Set up the private local writer
+
+The journal and SQLite store are private to one runtime. Do not grant peer systems access to those files. Publish code and evidence in the remote repo, verified decision receipts on issues, and stage on the Project board. For a GitHub-only consumer, use its remote workflow rather than the legacy tracker/workflow commands; this release does not implement a GitHub-native approval backend.
 
 Use Python 3.10+, a GitHub.com Projects v2 project and a recent `gh` supporting `gh api --paginate --slurp`. Run `gh auth status` and verify the exact repository and owner/project are visible. The coordinating account needs issues write and project write, including visibility of **all** project items and assignable configured PM logins. General `gh project` OAuth usage needs `project`; use only the repository access required. Creating organization-owned views with a fine-grained token needs organization Projects write; GitHub documents different token support for user-owned views. Don't broaden permissions implicitly: a human project administrator can create the proposed views in the UI. Keep the submission App separate with no Projects access.
 

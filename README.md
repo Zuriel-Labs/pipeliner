@@ -4,7 +4,15 @@ Pipeliner gives a PM and their coding agent a repeatable path from an approved i
 
 ## Get started — no user terminal required
 
-Give your agent this instruction:
+To initialize a named private GitHub repository, send your agent one line:
+
+```text
+<commit-pinned URL to INIT.md> OWNER/REPO
+```
+
+Find [INIT.md in the canonical repository](https://github.com/Zuriel-Labs/pipeliner/blob/main/INIT.md) and copy its full-commit permalink, not the branch URL. Replace `OWNER/REPO` with the exact private target you are authorized to initialize. No other words are needed. Applying the installation still requires PM approval of the exact plan.
+
+For general setup by local project path, give your agent this instruction:
 
 > Open https://github.com/Zuriel-Labs/pipeliner/blob/main/AGENTS.md and run Pipeliner setup for my project. Confirm the path first and show me the proposed configuration before installing anything.
 

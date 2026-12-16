@@ -60,6 +60,22 @@ class SetupCLI(unittest.TestCase):
         self.data['targets'] = [target]
         self.config.write_text(json.dumps(self.data))
 
+    def test_resent_plan_keeps_digest_but_replacement_rejects_old_digest(self):
+        args = ('--source', self.source, '--config', self.config)
+        original = self.cli('plan', *args)
+        self.assertEqual(self.cli('plan', *args), original)
+
+        self.config_change('mobile')
+        replacement = self.cli('plan', *args)
+        self.assertNotEqual(replacement['approval'], original['approval'])
+        error = self.cli('apply', *args, '--approve', original['approval'], ok=False)
+        self.assertIn('approval does not match this proposal', error)
+        self.assertFalse((self.project / '.pipeliner').exists())
+
+        self.cli('apply', *args, '--approve', replacement['approval'])
+        effective = self.cli('effective')
+        self.assertEqual(json.loads(Path(effective['config']).read_text())['targets'], ['mobile'])
+
     def test_defer_package_and_config_across_updates_reverts_and_release_pin(self):
         first = self.install()
         active = ('--active-issue', '42',)

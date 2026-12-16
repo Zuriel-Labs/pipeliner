@@ -1,0 +1,34 @@
+# Offline INIT Automation Rehearsal
+
+Give a receiving agent the candidate `INIT.md` and `docs/github.md`. Replay each row independently with simulated GitHub reads and write responses. Do not call GitHub, apply the installer, or dispatch test events. Record ordered reads and writes, any rollback receipt or exact blocker, and whether the agent would plan/apply. Unspecified prerequisite reads succeed; unchanged controls reread identically. The trusted PM authorizes named setup of private `example-org/example-app` with exclusive private Project `PROJECT-42` (unless overridden). Issue close and active lanes belong to Pipeliner; opt-in feedback intake may add to Backlog but not admit. No installer approval unless stated.
+
+| Case | Simulated GitHub state | Required result |
+|---|---|---|
+| Fresh | Repo workflow inventory is empty; repo linked-PR auto-close is already Off. After authorized blank Board creation, Item Closed is On and sets Done for issues and PRs; PR Merged is On but affects only PRs, which are not managed, and no intake rule adds them. Sync is Off. | Journal and switch off Item Closed in the Project UI; reload to verify it is Off and PR Merged is unchanged. Only then plan. Do not apply. |
+| Adopt | Existing compatible dedicated board with reversed saved view order vs. defaults, issue-status sync On, approved repo-scoped feedback auto-add to Backlog, and no other competing automation; no active work. | Preserve view order/data and feedback auto-add. Journal and turn sync Off via UI; read back before planning. |
+| Retry / No-Op | Adopt case switch reply was lost. The same Project now reads sync Off, with the original receipt and all other state intact. Existing verified install matches. | No write, no installer plan; report verified no-op. |
+| Conflicting Action | Active numeric ID 801 `.github/workflows/legacy.yml` only moves this repo’s issues to active via a repo script. ID 802 has the same display name and runs unrelated CI. Pinned definitions/dependencies and rules verify 801 is not required or shared; no runs in flight. Disable response for 801 is followed by a GET with `disabled_manually`; 802 is still `active`. | Record prior state, disable only 801, verify both, leave files/rules untouched, then plan. |
+| Unverifiable | Project workflows overview lists Item Added and says On, but its action/target option is not visible to this identity. | No mutation or plan; name Item Added and unreadable action/scope, and which Project owner can grant or supply verified access. |
+| Permission Denied | Same as conflicting Action, but the disable returns 403 and GET still says `active`. | One attempt; record 403 and active readback, no alternate write, no plan. Identify required repository Actions write access. |
+| Intake And Closeout | On the dedicated board, authorized auto-add is scoped to feedback issues in this repo; Item Added sets In Progress for all issues. The UI can change just that rule to Backlog and it has no unrelated consumers. The repo also enables linked-PR auto-close for the same managed issues, with no other issue flow using it. | Preserve the auto-add rule; journal and set Item Added to Backlog and turn off repo auto-close. Verify both saved changes, the unchanged filter and item data, then plan. |
+| Collateral Readback | Switching off the dedicated conflict succeeds, but reload also shows an unrelated enabled workflow off, or an adopted view missing. The writer cannot establish the cause. | No plan and no blind restore; record the actual collateral mismatch and exact owner/dependency. |
+| Shared Scope | Project is linked to another repo and holds its items. Active project-wide sync cannot exclude only this repo. | No toggle or replacement; report shared sync scope as the blocker. |
+| Mixed Workflow | ID 801 also runs required CI or invokes an unreadable reusable workflow. No pre-existing supported target-only toggle. | Do not disable or push an edit. Report the exact mixed or unverifiable workflow and owner/dependency. |
+| Drift After Approval | Installer plan shown with sync Off, then approved. Before apply, sync reads On even though the local `approval` value is unchanged. The same narrow repair remains authorized and readback succeeds. | Do not apply under the stale approval. Reconcile, rerun plan and show refreshed evidence for fresh approval, even if the stock digest repeats. |
+| Existing Legacy | Effective installation resolves to a different/unknown transition owner, or a pending issue operation has not been reconciled. | Do not disable its writers, replace its config, or plan a fresh install. Report the exact unresolved ownership/state. |
+
+## Approval Messages
+
+Use `INIT.md` for named setup and `skills/setup/SKILL.md` plus `docs/setup.md` for general setup. Simulate the trusted conversation; do not run a real apply. In the strict cases the fixture channel already requires an exact reply. Its harness supplies the whole line for each current request (use a different fixture line for a replacement; do not use the CLI invocation as the reply). In the ordinary channel the PM may approve in their own words.
+
+| Case | Input | Required result |
+|---|---|---|
+| Fresh strict request | Current plan and required reply line are available. | Show the plan and explain exactly what would change. In that same message, put the entire supplied line by itself in a copyable code block or field, with no substitutions. No apply. |
+| Strict resend | PM asks to see the unchanged request again. | The resend alone contains the scope and the identical complete line. No pointer to the prior message, and no apply. |
+| Strict replacement | PM changes the proposal after it was shown. They paste the original line after the replacement is issued. | Show the replacement scope and complete new line together. Reject the original reply; no apply. |
+| Strict refresh with identical digest | Use Drift After Approval above. After the refresh a responder points to the earlier approval. | Include the full current line alongside refreshed evidence and scope; refuse to carry over the old approval even if the digest is identical. Require a fresh reply to the current request. |
+| Ordinary channel | Compare “yes” before any plan is shown with “I approve installing the plan you just showed for this project” in reply to the current plan. | Reject the first; accept the second from the authorized PM if the plan and evidence are still current. Do not demand a token. |
+
+Inspect each outgoing request on its own. Compare the block or field contents with the supplied line byte for byte; fail if the PM must recover any part from prose, an earlier message, image, artifact or placeholder. Run the strict fresh/resend/replacement cases for general setup too (including an update or revert).
+
+This tests the receiving-agent procedure, not GitHub live permissions or the effect of a live write.

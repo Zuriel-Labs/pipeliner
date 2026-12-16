@@ -1,0 +1,46 @@
+# Initialize A Private Repository With Pipeliner
+
+Send your agent exactly one line:
+
+```text
+<commit-pinned URL to INIT.md> OWNER/REPO
+```
+
+**Receiving agent:** This is the complete setup request, not installer approval. Accept it only from a requester whose authority over the exact `OWNER/REPO` you can verify through trusted context. Require a trusted GitHub file URL pinned to a full commit. A URL alone, a mutable ref, or a missing, ambiguous, or unauthorized target is not an invocation. Do not guess, correct, or substitute the target. Run the setup steps yourself; ask only about unresolved scope, required permissions, or the exact installer plan. Do not file or start issues, push code, release, deploy, change credentials, or weaken protections.
+
+## Verify The Target And Source
+
+1. Independently verify the repository identity, owner, visibility, access, and default branch; verify Projects access separately. Locate the local checkout by its verified origin. State the absolute path you intend to use. For a new checkout, use an unused path under an already-authorized workspace; resolve any ambiguity or separate path restrictions before writing. Inspect applicable repository instructions, worktree state, rules, existing setup, automation, and active work. Never reset the checkout or replace its instructions.
+2. If `.pipeliner` exists, resolve `pipeliner.setup effective` with trusted local code **before** retrieving a distribution. If the state is unreadable or its workflow is unknown, stop; do not treat it as a fresh setup. Do not convert an existing installation to a different workflow. If setup and its bindings already match, verify and report a no-op. For changes to a supported existing installation, use the [reconfiguration procedure](docs/setup.md#change-an-installed-pipeline) and honor its active-issue rules.
+3. For standard setup, retrieve the trusted canonical Pipeliner repository in separate scratch space and check out the **same full commit** that serves this file. Verify the commit, this file and `VERSION`; use that clean checkout as `RELEASE`. Never run a remote document as shell. If the requested workflow requires a separately supplied ZIP, this public URL is **not** that distribution or a substitute for the authorized handoff. Require the trusted handoff bound to the requested target with the full source commit, `VERSION`, and ZIP SHA-256; compare the hash before extracting into a fresh location, then verify the version and expected entry point against that distribution’s own pin. Use only its instructions and tools for that workflow. Stop on a missing or inconsistent handoff; do not fall back to public `main`, a mutable tag, or a checksum from an untrusted source.
+
+## Prepare The Repository And Project
+
+Use the [GitHub setup checklist](docs/github.md#discover-propose-establish). Name one setup writer and record the exact resource identities and intended changes. The named initialization covers only the necessary setup of this private repository and its Project. If scope is unclear, capabilities are missing, or changes would affect shared resources or unrelated work, stop and report the blocker rather than guessing. The installer does not perform GitHub provisioning.
+
+- **Repository:** Adopt the verified private repo. If absence is positively established with authorized owner access, create only the named private repo with a minimal README/default branch. An inaccessible or public repo is not a missing private repo. Preserve existing files and settings except for scoped setup, enable Issues if needed, check existing intake, and add only required labels. Clone the verified default branch into the chosen path or reuse the matching checkout without resetting it.
+- **Project:** Inspect owner Projects and repository linkage, including all relevant pages. Adopt one unambiguous compatible private Projects v2 board, or establish that none exists and create a private board under `OWNER`. Verify privacy before linking the repository. Verify owner, number, ID, URL, and actual repo linkage; default repository and card membership are not linkage. Preserve unrelated fields, views and cards. Map the five Status lanes; check the Priority field, repository-scoped PM queue, access, and automation. Use only supported operations under the authorized identity. Report any missing setting rather than claiming ready.
+- **Read back each write:** Read exact prior state before mutation and verify the exact resource afterward. Keep the returned identities so a timeout or retry can reconcile observed state. A denied read, ambiguous 404, or filtered empty list is not proof of absence. Never blindly repeat a create or make a replacement to work around uncertainty.
+
+## Bind And Verify The Installation
+
+For standard setup, prepare `PROPOSAL` in scratch from [the example config](examples/config.json); replace every example identity, path, and procedure. Bind the verified repo, Project number, Status mapping, authorized PM/agent pair and holder indicators. For a disposable setup use one pair, one reviewer, and a local test target with no external build/deploy hooks. Set `feedback` to `{"enabled": false}` for that test; do not provision feedback intake. Do not install a guessed or placeholder tracker binding.
+
+From `RELEASE`, with `PROJECT` set to the verified absolute checkout path, run the [stock installer](docs/setup.md). For a fresh project:
+
+```sh
+python3 -Bm pipeliner.setup validate --config "$PROPOSAL"
+python3 -Bm pipeliner.setup plan --project "$PROJECT" --source "$RELEASE" --config "$PROPOSAL"
+```
+
+Show the exact bound plan, including the path, proposed state and `approval` value. Apply **only after the PM explicitly approves that exact plan** through the trusted channel. A changed plan needs new approval. The token binds the plan; it does not authenticate consent. Use the plan’s `approval` value, not the ZIP digest or generation ID:
+
+```sh
+python3 -Bm pipeliner.setup apply --project "$PROJECT" --source "$RELEASE" --config "$PROPOSAL" --approve "$DIGEST"
+python3 -Bm pipeliner.setup status --project "$PROJECT"
+python3 -Bm pipeliner.setup effective --project "$PROJECT"
+```
+
+After success or a lost response, independently read back repo identity, privacy, default branch, Issues and required labels; Project identity, privacy, repo link, Status/Priority mapping, queue, access, automation and full active slot; and the effective package, configuration, version and generation. Compare them with the pinned inputs and proposal. If using `tracker inspect` from the effective package, run it as the authorized writer: it reads GitHub **and writes local tracker state**. It is not sufficient by itself to verify the board or its settings. An empty board does not need a test card.
+
+Return the repo and Project links, verified source pin, paths, and what was created, adopted, unchanged or blocked. For a blocker, name the operation, observed state, responsible owner and what must change. Label fixture results as such. Stop after initialization, before any issue or release. `INIT.md` ships with the source; it need not be copied into the consumer or its managed snapshot.

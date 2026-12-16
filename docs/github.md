@@ -40,7 +40,7 @@ Route every pair to **one writer service/operator queue on one host**, including
 
 1. Inspect the exact repository, Issues setting and intake/templates, owner Projects, repo links, labels and views: `gh repo view OWNER/REPO`, `gh project list --owner OWNER`, `gh label list -R OWNER/REPO --limit 1000`, and `gh project field-list NUMBER --owner OWNER --format json`. Read all relevant pages, including the active lanes outside the PM queue view. Verify actual Project automation and its scope, including auto-add defaults and close-to-Done rules. Confirm which existing assets to adopt; a title alone is not identity. Never create a replacement because a read failed. Agree on issue intake (problem/outcome, scope, acceptance checks and evidence) without filing a test issue.
 2. With authority for the exact GitHub changes, provision only the agreed Project, actual repository link, labels (`alpha`, `stable-feedback`, and `beta-feedback` when testing is configured), and needed fields/views. For a new private setup verify Project visibility before linking. Map `backlog`, `progress`, `waiting`, `review`, and `done` to five distinct existing Status options, using Backlog, In Progress, Waiting for Review, In Review and Done for a fresh board when available. Progress, waiting and review occupy the active slot. For a fresh PM queue, use a single-select Priority field (High, Normal, Low; unset is untriaged) and a repository-scoped view showing Status and Priority. Adopt compatible existing fields and views; do not rename meanings underneath active work. Allow only one writer for each transition; do not disable shared automation that affects other repositories. Read back the exact repo, Project owner/number/ID, visibility and link (not just a default repo or item membership), fields, view, access and automation. `tracker inspect` reports identity, missing labels/options, view differences and active issues without GitHub writes, but it writes local tracker state and does not replace those independent reads.
-   For general setup, wait for setup approval before provisioning; the named private repository flow defines its own scoped GitHub authorization in `INIT.md`. Neither grants access the agent does not already have.
+   Follow [Default Board For New Projects](#default-board-for-new-projects) for every Project created during setup. For general setup, wait for setup approval before provisioning; the named private repository flow defines its own scoped GitHub authorization in `INIT.md`. Neither grants access the agent does not already have.
 3. `tracker views` prints expected and observed views; `tracker views --apply` creates only missing named table views and verifies layout+filter by rereading the Project. It refuses a duplicate/mismatched existing view; resolve in the UI under the setup approval and rerun inspection. If an API is unavailable/forbidden or a view-create reply was lost, inspect the actual project's views before any retry; if definitely absent, create the exact proposed view manually then rerun. Do not delete unmanaged views. Test the filters with **existing** representative issues in the UI; record any examples not available, rather than creating test issues in production.
 4. A saved view only sees project members. Configure approved auto-add or use `tracker attach N` for open Beta/Stable reports; this must not select them for Alpha. Triage separately. The PM chooses which reports/ideas enter development; `intake` adds `alpha` without removing origin labels. Archiving active cards or manually changing lane/labels can invalidate the shared state; reconcile under the same writer.
 
@@ -53,6 +53,43 @@ Default filters, with `is:issue is:open repo:OWNER/REPO` prepended to each:
 | Alpha backlog | `label:alpha status:"Backlog"` |
 
 Replace Status names with configured values. Origin survives selection and closure. These are the two standard workflow adapters; for custom phase/target layouts explicitly resolve backlog/slot and feedback-view semantics at setup. Do not represent multiple independent development slots using these commands without another approved adapter.
+
+### Default Board For New Projects
+
+1. Before creating, verify the authorized writer can use GitHub's Projects UI for this owner. Choose [Start from scratch → Board](https://docs.github.com/en/issues/planning-and-tracking-with-projects/creating-projects/creating-a-project), not Table or a copied Project. Do not import repository items. Record the identity of the private Project created by this setup. Never apply this default to an adopted Project: inspect existing views without changing layout, column field, or order. On retry, read before writing. Skip an already-correct Board; resume missing changes only on the Project whose creation by this same setup is recorded. If a create response was lost and identity or provenance is uncertain, stop rather than creating again or editing a likely match.
+2. On the new, empty Project, configure the mapped Status options in pipeline order (backlog, progress, waiting, review, done). [Read the first tab by position](#read-back-the-first-view) before editing it. Use that tab's **View → Layout → Board** if it is not already a Board, and [**View → Column field**](https://docs.github.com/en/issues/planning-and-tracking-with-projects/customizing-views-in-your-project/customizing-the-board-layout) to select the mapped Status single-select field, not the swimlane grouping. Show all five mapped columns and [save changes](https://docs.github.com/en/issues/planning-and-tracking-with-projects/customizing-views-in-your-project/managing-your-views). Do this before adding any separate queue or feedback views. Do not add a second Board as a workaround.
+3. Verify the saved first tab using the readback below. Repeat after adding any auxiliary views. If the writer cannot use the authorized UI, or cannot verify the saved default, report the missing capability or observed mismatch and stop; have the authorized Project owner complete the necessary UI step and reread before continuing. Do not call internal endpoints or change credentials.
+
+The supported UI is the creation route for this default. [REST](https://docs.github.com/en/rest/projects/views?apiVersion=2026-03-10) can create a Board view with `vertical_group_by`, but that alone doesn't set the first view. [GraphQL](https://docs.github.com/en/graphql/reference/projects) can read position and change a view's layout, but its view update input does not set the column field or tab position. [Templates and copies](https://docs.github.com/en/issues/planning-and-tracking-with-projects/creating-projects/copying-an-existing-project) carry other configuration and are not a guarantee of the intended first view.
+
+#### Read Back The First View
+
+Set `PROJECT_ID` to the independently verified Project node ID and `STATUS_FIELD` to the exact mapped field name (normally `Status`). Read by **position**, not by view number:
+
+```sh
+gh api graphql -f project="$PROJECT_ID" -f status="$STATUS_FIELD" -f query='
+  query($project: ID!, $status: String!) {
+    node(id: $project) {
+      ... on ProjectV2 {
+        id number url public
+        statusField: field(name: $status) {
+          ... on ProjectV2SingleSelectField { id name options { id name } }
+        }
+        views(first: 1, orderBy: {field: POSITION, direction: ASC}) {
+          nodes {
+            id number name layout
+            verticalGroupByFields(first: 2) {
+              totalCount
+              nodes { __typename ... on ProjectV2SingleSelectField { id name } }
+            }
+          }
+        }
+      }
+    }
+  }'
+```
+
+Require a successful query for the exact private Project, one first view with `layout: BOARD_LAYOUT`, and the mapped Status options. The view's column field (`verticalGroupByFields`, not `groupByFields`) must be the mapped Status field: one node with the same ID as `statusField.id`. If the response reports no explicit column field, independently verify the saved **Column field** selection in the reopened UI; a conflicting field in the API is not success. Reopen the plain Project URL in an authorized browser session without a remembered view selection; verify it opens that first Board and displays the five saved lanes in order. Return `<project url>/views/<verified first view number>`; don't assume `/views/1`. No test card is needed.
 
 ## Commands and recovery
 

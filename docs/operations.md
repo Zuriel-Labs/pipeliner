@@ -2,6 +2,8 @@
 
 A PM message supplies authority. A command-line actor name or a row in a local journal is a record of that authority, not authentication. Before acting, match the requesting identity through the project’s configured trusted channel and record the message reference. Use a single project coordination workspace for all pairs. Don’t run independent writable copies of a review ledger; serialize transitions there. Back up the coordination state independently of the replaceable installed package. Do not commit secrets or submission payloads as test fixtures.
 
+When an approval gate genuinely requires an exact reply, include the complete actual reply line by itself in a copyable field or fenced code block in the same message as a plain-language description of what it authorizes. Repeat both on every resend, refresh or replacement. Never make the recipient reconstruct it from prose, placeholders, earlier messages, images or attachments. Do not add a strict reply to a gate that already accepts clear, scoped natural-language approval. For installer plans, see [Ask For Approval](setup.md#ask-for-approval).
+
 ## One issue from draft to Done
 
 1. Use the [issue procedure](../skills/issues/SKILL.md). Check duplicates; revise the draft with the requesting PM. Only their approval of the exact draft authorizes creation. Creating an issue does not start it. Only a PM directs which ideas or intake reports enter Alpha; retain origin labels.
